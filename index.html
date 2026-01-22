@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>لعبة القفز - Coins & Powers</title>
+  <style>
+    :root{
+      --ui: rgba(0,0,0,.45);
+      --txt: #fff;
+    }
+    *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+    body{
+      margin:0; background:#0b1020; color:var(--txt);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      display:flex; justify-content:center; align-items:center; min-height:100vh;
+      overflow:hidden;
+    }
+    .wrap{ width:min(980px, 100vw); padding:12px; }
+    .card{
+      border-radius:18px; overflow:hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.45);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.10);
+    }
+
+    .hud{
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      padding:10px 12px;
+      background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0));
+      backdrop-filter: blur(8px);
+      flex-wrap:wrap;
+    }
+    .hud .left, .hud .right{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    .pill{
+      display:flex; gap:8px; align-items:center;
+      padding:8px 10px; border-radius:999px;
+      background: var(--ui);
+      border:1px solid rgba(255,255,255,.12);
+      font-weight:700; user-select:none;
+    }
+    .pill small{opacity:.85; font-weight:900}
+    .btn{
+      cursor:pointer; user-select:none;
+      padding:10px 12px; border-radius:12px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.14);
+      color:var(--txt);
+      font-weight:900;
+      transition: transform .08s ease, background .15s ease;
+    }
+    .btn:active{transform: scale(.98);}
+    .btn:hover{background: rgba(255,255,255,.12);}
+    .btn.red{background: rgba(255,80,80,.18); border-color: rgba(255,80,80,.30);}
+    .btn.green{background: rgba(80,255,180,.16); border-color: rgba(80,255,180,.28);}
+
+    .stage{
+      position:relative; width:100%;
+      aspect-ratio: 16 / 9;
+      min-height: 420px;
+      background: radial-gradient(1200px 600px at 30% 20%, rgba(120,180,255,.18), transparent 60%),
+                  radial-gradient(900px 500px at 80% 30%, rgba(255,180,120,.12), transparent 55%),
+                  linear-gradient(180deg, #131a33, #0b1020);
+    }
+    canvas{
+      width:100%; height:100%;
+      display:block;
+      touch-action: none;
+    }
+
+    .controls{
+      display:flex; gap:10px; padding:12px;
+      background: rgba(0,0,0,.22);
+      border-top: 1px solid rgba(255,255,255,.10);
+      justify-content:space-between; align-items:center;
+      flex-wrap:wrap;
+    }
+    .controls .group{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    .big{
+      width: 160px; height: 54px;
+      border-radius: 16px;
+      font-size: 16px;
+      font-weight: 1000;
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.16);
+    }
+    .hint{
+      opacity:.9; font-weight:800; font-size:13px;
+      padding:6px 10px; border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      user-select:none;
+    }
+
+    .overlay{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      background: rgba(0,0,0,.45);
+      backdrop-filter: blur(6px);
+      opacity:0; pointer-events:none;
+      transition: opacity .18s ease;
+      padding:12px;
+    }
+    .overlay.show{opacity:1; pointer-events:auto;}
+    .panel{
+      width:min(560px, 92%);
+      border-radius:18px;
+      background: rgba(10,14,28,.88);
+      border:1px solid rgba(255,255,255,.14);
+      box-shadow: 0 20px 70px rgba(0,0,0,.55);
+      padding:16px;
+      text-align:center;
+    }
+    .title{ font-size: 26px; font-weight: 1000; margin: 4px 0 10px; }
+    .sub{opacity:.92; margin:0 0 14px; line-height:1.6; font-weight:700;}
+    .panel .row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
+
+    .shopGrid{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:10px;
+      margin-top:10px;
+      text-align:right;
+    }
+    .shopItem{
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      padding:12px; border-radius:16px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+    }
+    .shopItem b{font-size:15px;}
+    .shopItem small{opacity:.85; font-weight:700; display:block; margin-top:4px; line-height:1.5;}
+    .badge{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:6px 10px; border-radius:999px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.14);
+      font-weight:900;
+      white-space:nowrap;
+    }
+
+    @media (min-width: 680px){
+      .shopGrid{ grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 520px){
+      .stage{min-height: 380px; aspect-ratio: 10 / 14;}
+      .big{width: 150px;}
+    }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="hud">
+      <div class="left">
+        <div class="pill"><small>Score</small> <span id="score">0</span></div>
+        <div class="pill"><small>Best</small> <span id="best">0</span></div>
+        <div class="pill"><small>Coins</small> <span id="coins">0</span> 🪙</div>
+        <div class="pill"><small>Speed</small> <span id="speed">1.0</span>x</div>
+      </div>
+      <div class="right">
+        <button id="btnShop" class="btn">🛒 Shop</button>
+        <button id="btnPause" class="btn">⏸ Pause</button>
+        <button id="btnRestart" class="btn red">↻ Restart</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="c"></canvas>
+
+      <div id="overlay" class="overlay show">
+        <div class="panel">
+          <div class="title" id="ovTitle">لعبة القفز</div>
+          <p class="sub" id="ovText">
+            💥 جمع الكوين وشري القوى الخارقة!<br>
+            على الكمبيوتر: Space / ↑ / W<br>
+            على الهاتف: زر JUMP أو لمس الشاشة.
+          </p>
+          <div class="row">
+            <button id="btnStart" class="btn green">▶ Start</button>
+            <button id="btnHow" class="btn">❓ كيفاش نلعب</button>
+          </div>
+
+          <div id="shopBox" style="display:none; margin-top:14px;">
+            <div class="title" style="font-size:20px; margin:10px 0 6px;">🛒 المتجر</div>
+            <div class="sub" style="margin-bottom:10px;">
+              الكوين ديالك: <b><span id="shopCoins">0</span> 🪙</b>
+              <span style="display:block; margin-top:6px; opacity:.9;">
+                الحالة: <span id="powerState">لا توجد قوة مفعلة</span>
+              </span>
+            </div>
+
+            <div class="shopGrid">
+              <div class="shopItem">
+                <div>
+                  <b>🛡 Shield</b>
+                  <small>يحميك من الموت مرة وحدة. (كيتهرس ملي كتضرب)</small>
+                  <span class="badge">السعر: <span id="costShield">25</span> 🪙</span>
+                </div>
+                <button id="buyShield" class="btn green">شراء</button>
+              </div>
+
+              <div class="shopItem">
+                <div>
+                  <b>🧲 Magnet</b>
+                  <small>كيجبد الكوينات القريبة لمدة <span id="durMagnet">8</span>s.</small>
+                  <span class="badge">السعر: <span id="costMagnet">35</span> 🪙</span>
+                </div>
+                <button id="buyMagnet" class="btn green">شراء</button>
+              </div>
+
+              <div class="shopItem">
+                <div>
+                  <b>⏳ Slow Time</b>
+                  <small>كيبّطأ سرعة العوائق لمدة <span id="durSlow">6</span>s.</small>
+                  <span class="badge">السعر: <span id="costSlow">45</span> 🪙</span>
+                </div>
+                <button id="buySlow" class="btn green">شراء</button>
+              </div>
+
+              <div class="shopItem">
+                <div>
+                  <b>💰 Bonus Coins</b>
+                  <small>كتزيد فرص ظهور الكوين شوية (passive) حتى تعاود Restart.</small>
+                  <span class="badge">السعر: <span id="costBonus">30</span> 🪙</span>
+                </div>
+                <button id="buyBonus" class="btn green">شراء</button>
+              </div>
+            </div>
+
+            <div class="row" style="margin-top:12px;">
+              <button id="btnCloseShop" class="btn">✖ إغلاق</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="controls">
+      <div class="group">
+        <button id="btnJump" class="big btn green">⬆ JUMP</button>
+        <button id="btnDuck" class="big btn">⬇ DUCK</button>
+      </div>
+      <div class="hint">💡 جمع 🪙 وفتّح Shop باش تشري Power</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =========================
+     CONFIG (بدّل هنا براحتك)
+     ========================= */
+  const CONFIG = {
+    // صور اختيارية:
+    PLAYER_IMG: "",   // "https://.../player.png"
+    OBSTACLE_IMG: "", // "https://.../obstacle.png"
+    BG_IMG: "",       // "https://.../bg.jpg"
+    COIN_IMG: "",     // "https://.../coin.png" (اختياري)
+
+    // حجم اللاعب:
+    PLAYER_W: 56,
+    PLAYER_H: 64,
+
+    // فيزياء:
+    GRAVITY: 1850,
+    JUMP_V: 720,
+    DOUBLE_JUMP_V: 640,
+    MAX_JUMPS: 2,
+
+    // السرعة:
+    BASE_SPEED: 420,
+    SPEED_GROWTH: 0.025,
+
+    // سباون العوائق:
+    SPAWN_MIN: 0.85,
+    SPAWN_MAX: 1.55,
+
+    // العوائق:
+    OB_MIN_W: 28,
+    OB_MAX_W: 62,
+    OB_MIN_H: 34,
+    OB_MAX_H: 92,
+
+    // HITBOX:
+    HITBOX_SHRINK: 0.14,
+
+    // HUD:
+    SCORE_RATE: 14,
+
+    // COINS:
+    COIN_MIN_SPAWN: 0.55,   // أقل وقت بين الكوينات
+    COIN_MAX_SPAWN: 1.15,   // أكبر وقت
+    COIN_RADIUS: 12,
+    COIN_VALUE: 1,
+
+    // Magnet:
+    MAGNET_RANGE: 170, // px
+    MAGNET_PULL: 720,  // سرعة الجذب
+
+    // Slow time:
+    SLOW_FACTOR: 0.65, // السرعة كتولي 65%
+
+    // أسعار + مدد:
+    COST_SHIELD: 25,
+    COST_MAGNET: 35,
+    COST_SLOW: 45,
+    COST_BONUS: 30,
+
+    DUR_MAGNET: 8,
+    DUR_SLOW: 6,
+  };
+
+  /* =========================
+     DOM
+     ========================= */
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: true });
+
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovText  = document.getElementById('ovText');
+
+  const scoreEl = document.getElementById('score');
+  const bestEl  = document.getElementById('best');
+  const coinsEl = document.getElementById('coins');
+  const speedEl = document.getElementById('speed');
+
+  const btnStart   = document.getElementById('btnStart');
+  const btnHow     = document.getElementById('btnHow');
+  const btnPause   = document.getElementById('btnPause');
+  const btnRestart = document.getElementById('btnRestart');
+  const btnJump    = document.getElementById('btnJump');
+  const btnDuck    = document.getElementById('btnDuck');
+  const btnShop    = document.getElementById('btnShop');
+
+  const shopBox     = document.getElementById('shopBox');
+  const shopCoinsEl = document.getElementById('shopCoins');
+  const powerStateEl= document.getElementById('powerState');
+  const btnCloseShop= document.getElementById('btnCloseShop');
+
+  const buyShield = document.getElementById('buyShield');
+  const buyMagnet = document.getElementById('buyMagnet');
+  const buySlow   = document.getElementById('buySlow');
+  const buyBonus  = document.getElementById('buyBonus');
+
+  // show costs/durations
+  document.getElementById('costShield').textContent = CONFIG.COST_SHIELD;
+  document.getElementById('costMagnet').textContent = CONFIG.COST_MAGNET;
+  document.getElementById('costSlow').textContent = CONFIG.COST_SLOW;
+  document.getElementById('costBonus').textContent = CONFIG.COST_BONUS;
+  document.getElementById('durMagnet').textContent = CONFIG.DUR_MAGNET;
+  document.getElementById('durSlow').textContent = CONFIG.DUR_SLOW;
+
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resizeCanvas, { passive:true });
+  resizeCanvas();
+
+  /* =========================
+     Assets
+     ========================= */
+  function loadImage(src){
+    return new Promise((resolve) => {
+      if(!src){ resolve(null); return; }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  let playerImg=null, obstacleImg=null, bgImg=null, coinImg=null;
+
+  /* =========================
+     Game state
+     ========================= */
+  const groundPad = 34;
+  let W=0, H=0;
+
+  const state = {
+    running:false, paused:false, over:false,
+    time:0,
+    score:0,
+    best: Number(localStorage.getItem('jump_best') || 0),
+
+    // Coins
+    coins: Number(localStorage.getItem('jump_coins') || 0),
+
+    // speed
+    speedMul:1,
+
+    // obstacle spawn
+    spawnT:0,
+    nextSpawn:1,
+
+    // coin spawn
+    coinT:0,
+    nextCoin:0.8,
+
+    // power-ups
+    shield:false,         // يمنع الموت مرة
+    magnetT:0,            // وقت متبقي
+    slowT:0,              // وقت متبقي
+    bonusCoinRate:false,  // passive حتى Restart
+  };
+
+  bestEl.textContent = state.best.toString();
+  coinsEl.textContent = state.coins.toString();
+
+  const player = {
+    x:90, y:0, w:CONFIG.PLAYER_W, h:CONFIG.PLAYER_H,
+    vy:0, jumpsLeft:CONFIG.MAX_JUMPS,
+    ducking:false, baseH:CONFIG.PLAYER_H
+  };
+
+  const obstacles = [];
+  const coins = [];
+  const particles = [];
+
+  function updateBounds(){
+    const rect = canvas.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+  }
+  function groundY(){ return H - groundPad; }
+
+  function rand(a,b){ return a + Math.random()*(b-a); }
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+  function reset(){
+    state.running=false; state.paused=false; state.over=false;
+    state.time=0; state.score=0; state.speedMul=1;
+    state.spawnT=0; state.nextSpawn=rand(0.9, 1.5);
+    state.coinT=0; state.nextCoin=rand(CONFIG.COIN_MIN_SPAWN, CONFIG.COIN_MAX_SPAWN);
+
+    // reset powers (نخلي shield/coins محفوظين، وbonus كيرجع false)
+    state.shield = false;
+    state.magnetT = 0;
+    state.slowT = 0;
+    state.bonusCoinRate = false;
+
+    obstacles.length=0;
+    coins.length=0;
+    particles.length=0;
+
+    updateBounds();
+    player.w=CONFIG.PLAYER_W; player.h=CONFIG.PLAYER_H;
+    player.baseH=CONFIG.PLAYER_H;
+    player.x = Math.max(70, Math.min(130, W*0.14));
+    player.y = groundY() - player.h;
+    player.vy=0;
+    player.jumpsLeft=CONFIG.MAX_JUMPS;
+    player.ducking=false;
+
+    scoreEl.textContent="0";
+    speedEl.textContent="1.0";
+    powerStateEl.textContent = "لا توجد قوة مفعلة";
+  }
+
+  /* =========================
+     Controls
+     ========================= */
+  function burst(x,y,n=8){
+    for(let i=0;i<n;i++){
+      particles.push({
+        x,y, vx:rand(-140,80), vy:rand(-220,80),
+        life:rand(.25,.55), t:0, r:rand(2,4)
+      });
+    }
+  }
+
+  function jump(){
+    if(!state.running || state.paused || state.over) return;
+    if(player.jumpsLeft<=0) return;
+
+    if(player.ducking){
+      player.ducking=false;
+      player.h=player.baseH;
+      player.y=groundY()-player.h;
+    }
+
+    const onGround = (player.y >= groundY()-player.h-0.5);
+    if(onGround) player.vy = -CONFIG.JUMP_V;
+    else { player.vy = -CONFIG.DOUBLE_JUMP_V; burst(player.x+player.w*0.5, player.y+player.h*0.6, 10); }
+    player.jumpsLeft--;
+    burst(player.x+player.w*0.4, player.y+player.h, 6);
+  }
+
+  function setDuck(isDown){
+    if(!state.running || state.paused || state.over) return;
+    if(isDown){
+      if(!player.ducking){
+        player.ducking=true;
+        player.h=Math.max(30, player.baseH*0.62);
+        player.y=groundY()-player.h;
+      }
+    }else{
+      if(player.ducking){
+        player.ducking=false;
+        player.h=player.baseH;
+        player.y=groundY()-player.h;
+      }
+    }
+  }
+
+  function startGame(){
+    overlay.classList.remove('show');
+    shopBox.style.display="none";
+    state.running=true; state.paused=false; state.over=false;
+  }
+
+  function togglePause(){
+    if(!state.running || state.over) return;
+    state.paused=!state.paused;
+    btnPause.textContent = state.paused ? "▶ Resume" : "⏸ Pause";
+    if(state.paused){
+      overlay.classList.add('show');
+      shopBox.style.display="none";
+      ovTitle.textContent="Pause";
+      ovText.innerHTML=`⏸ اللعبة واقفة.<br>كليكي Resume باش ترجع.`;
+    }else overlay.classList.remove('show');
+  }
+
+  function hardRestart(){
+    reset();
+    overlay.classList.add('show');
+    shopBox.style.display="none";
+    ovTitle.textContent="لعبة القفز";
+    ovText.innerHTML=`
+      💥 جمع الكوين وشري القوى الخارقة!<br>
+      على الكمبيوتر: Space / ↑ / W<br>
+      على الهاتف: زر JUMP أو لمس الشاشة.
+    `;
+    btnPause.textContent="⏸ Pause";
+    btnStart.textContent="▶ Start";
+  }
+
+  // keyboard
+  window.addEventListener('keydown', (e)=>{
+    const k=e.key.toLowerCase();
+    if(k===' '||k==='arrowup'||k==='w'){
+      e.preventDefault();
+      if(!state.running && !state.over) startGame();
+      else jump();
+    }
+    if(k==='arrowdown'||k==='s'){ e.preventDefault(); setDuck(true); }
+    if(k==='p'){ togglePause(); }
+    if(k==='r'){ hardRestart(); }
+    if(k==='b'){ openShop(); } // shortcut
+  }, {passive:false});
+
+  window.addEventListener('keyup', (e)=>{
+    const k=e.key.toLowerCase();
+    if(k==='arrowdown'||k==='s'){ e.preventDefault(); setDuck(false); }
+  }, {passive:false});
+
+  canvas.addEventListener('pointerdown', ()=>{
+    if(!state.running && !state.over){ startGame(); return; }
+    jump();
+  }, {passive:true});
+
+  btnJump.addEventListener('pointerdown', (e)=>{ e.preventDefault(); if(!state.running && !state.over) startGame(); jump(); }, {passive:false});
+  btnDuck.addEventListener('pointerdown', (e)=>{ e.preventDefault(); setDuck(true); }, {passive:false});
+  btnDuck.addEventListener('pointerup',   (e)=>{ e.preventDefault(); setDuck(false); }, {passive:false});
+  btnDuck.addEventListener('pointercancel',()=> setDuck(false), {passive:true});
+  btnDuck.addEventListener('pointerleave', ()=> setDuck(false), {passive:true});
+
+  btnPause.addEventListener('click', togglePause);
+  btnRestart.addEventListener('click', hardRestart);
+
+  btnStart.addEventListener('click', ()=>{
+    if(state.over) hardRestart();
+    else startGame();
+  });
+
+  btnHow.addEventListener('click', ()=>{
+    overlay.classList.add('show');
+    shopBox.style.display="none";
+    ovTitle.textContent="كيفاش نلعب؟";
+    ovText.innerHTML=`
+      🎮 الهدف: تهرب من العوائق وتجمع 🪙.<br><br>
+      ✅ قفز: Space / ↑ / W أو زر JUMP / لمس الشاشة.<br>
+      ✅ دوبل قفز: قفزة ثانية وانت فالهواء.<br>
+      ✅ Duck: ↓ / S أو زر DUCK.<br>
+      🛒 Shop: زر Shop (أو B فالكيبورد) باش تشري Power.
+    `;
+  });
+
+  function openShop(){
+    overlay.classList.add('show');
+    ovTitle.textContent="🛒 Shop";
+    ovText.innerHTML=`شري قوة خارقة بالكوين اللي جمعتي.`;
+    shopBox.style.display="block";
+    shopCoinsEl.textContent = state.coins.toString();
+    updatePowerStateText();
+  }
+
+  btnShop.addEventListener('click', ()=>{
+    openShop();
+  });
+
+  btnCloseShop.addEventListener('click', ()=>{
+    shopBox.style.display="none";
+    overlay.classList.remove('show');
+  });
+
+  overlay.addEventListener('click', (e)=>{
+    if(e.target === overlay){
+      shopBox.style.display="none";
+      overlay.classList.remove('show');
+    }
+  });
+
+  function canBuy(cost){ return state.coins >= cost; }
+  function spend(cost){
+    state.coins -= cost;
+    if(state.coins < 0) state.coins = 0;
+    localStorage.setItem('jump_coins', String(state.coins));
+    coinsEl.textContent = String(state.coins);
+    shopCoinsEl.textContent = String(state.coins);
+  }
+
+  function updatePowerStateText(){
+    const parts=[];
+    if(state.shield) parts.push("🛡 Shield جاهز");
+    if(state.magnetT>0) parts.push(`🧲 Magnet ${Math.ceil(state.magnetT)}s`);
+    if(state.slowT>0) parts.push(`⏳ Slow ${Math.ceil(state.slowT)}s`);
+    if(state.bonusCoinRate) parts.push("💰 Bonus Coins ON");
+    powerStateEl.textContent = parts.length ? parts.join(" • ") : "لا توجد قوة مفعلة";
+  }
+
+  function toastShop(msg){
+    // رسالة خفيفة داخل المتجر
+    powerStateEl.textContent = msg;
+    setTimeout(updatePowerStateText, 900);
+  }
+
+  buyShield.addEventListener('click', ()=>{
+    if(state.shield){ toastShop("🛡 عندك Shield راه مفعّل أصلا"); return; }
+    if(!canBuy(CONFIG.COST_SHIELD)){ toastShop("❌ الكوين ما كافيش"); return; }
+    spend(CONFIG.COST_SHIELD);
+    state.shield = true;
+    toastShop("✅ تشريتي Shield");
+  });
+
+  buyMagnet.addEventListener('click', ()=>{
+    if(!canBuy(CONFIG.COST_MAGNET)){ toastShop("❌ الكوين ما كافيش"); return; }
+    spend(CONFIG.COST_MAGNET);
+    state.magnetT = CONFIG.DUR_MAGNET;
+    toastShop("✅ Magnet تفعل");
+  });
+
+  buySlow.addEventListener('click', ()=>{
+    if(!canBuy(CONFIG.COST_SLOW)){ toastShop("❌ الكوين ما كافيش"); return; }
+    spend(CONFIG.COST_SLOW);
+    state.slowT = CONFIG.DUR_SLOW;
+    toastShop("✅ Slow Time تفعل");
+  });
+
+  buyBonus.addEventListener('click', ()=>{
+    if(state.bonusCoinRate){ toastShop("💰 Bonus Coins راه مفعّل"); return; }
+    if(!canBuy(CONFIG.COST_BONUS)){ toastShop("❌ الكوين ما كافيش"); return; }
+    spend(CONFIG.COST_BONUS);
+    state.bonusCoinRate = true;
+    toastShop("✅ Bonus Coins ON");
+  });
+
+  /* =========================
+     Obstacles & Coins
+     ========================= */
+  function spawnObstacle(){
+    const w = rand(CONFIG.OB_MIN_W, CONFIG.OB_MAX_W);
+    const h = rand(CONFIG.OB_MIN_H, CONFIG.OB_MAX_H);
+
+    const floatingChance = 0.22;
+    let y = groundY() - h;
+    if(Math.random() < floatingChance){
+      y = groundY() - h - rand(50,110);
+      y = clamp(y, 40, groundY()-h-20);
+    }
+
+    obstacles.push({ x: W+20, y, w, h, passed:false });
+  }
+
+  function spawnCoin(){
+    // coin positions: فوق الأرض أو فالهواء
+    const r = CONFIG.COIN_RADIUS;
+    const x = W + 20;
+
+    // مسارات مختلفة
+    const lanes = [
+      groundY() - r - 20,
+      groundY() - r - 70,
+      groundY() - r - 120,
+      groundY() - r - 170
+    ];
+    let y = lanes[Math.floor(Math.random()*lanes.length)];
+    y = clamp(y, 30 + r, groundY() - r - 10);
+
+    coins.push({ x, y, r, taken:false });
+  }
+
+  /* =========================
+     Collision
+     ========================= */
+  function rectHit(a,b){
+    const s=CONFIG.HITBOX_SHRINK;
+    const ax=a.x+a.w*s, ay=a.y+a.h*s;
+    const aw=a.w*(1-2*s), ah=a.h*(1-2*s);
+
+    const bx=b.x+b.w*s, by=b.y+b.h*s;
+    const bw=b.w*(1-2*s), bh=b.h*(1-2*s);
+
+    return ax < bx+bw && ax+aw > bx && ay < by+bh && ay+ah > by;
+  }
+
+  function playerCircleHit(p, c){
+    // hitbox player shrink
+    const s=CONFIG.HITBOX_SHRINK;
+    const px=p.x+p.w*s, py=p.y+p.h*s;
+    const pw=p.w*(1-2*s), ph=p.h*(1-2*s);
+
+    const cx = c.x, cy = c.y, r = c.r;
+
+    // clamp circle center to rect
+    const nx = clamp(cx, px, px+pw);
+    const ny = clamp(cy, py, py+ph);
+    const dx = cx - nx, dy = cy - ny;
+    return (dx*dx + dy*dy) <= (r*r);
+  }
+
+  /* =========================
+     Render helpers
+     ========================= */
+  function drawRoundedRect(x,y,w,h,r){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawBackground(t){
+    if(bgImg){
+      const iw=bgImg.width, ih=bgImg.height;
+      const scale=Math.max(W/iw, H/ih);
+      const dw=iw*scale, dh=ih*scale;
+      const dx=(W-dw)/2, dy=(H-dh)/2;
+      ctx.globalAlpha=0.55;
+      ctx.drawImage(bgImg, dx, dy, dw, dh);
+      ctx.globalAlpha=1;
+    }
+
+    const base=(t*35)%(W+200);
+    for(let i=0;i<5;i++){
+      const x=W-((base+i*220)%(W+220));
+      const y=40+i*18;
+      const s=0.9+i*0.08;
+      ctx.globalAlpha=0.16;
+      ctx.fillStyle="white";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 38*s, 16*s, 0, 0, Math.PI*2);
+      ctx.ellipse(x+28*s, y+4*s, 26*s, 12*s, 0, 0, Math.PI*2);
+      ctx.ellipse(x-24*s, y+6*s, 24*s, 11*s, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
+
+  function drawGround(t){
+    ctx.fillStyle="rgba(255,255,255,.10)";
+    ctx.fillRect(0, groundY(), W, 2);
+
+    const speed=CONFIG.BASE_SPEED*state.speedMul*(state.slowT>0 ? CONFIG.SLOW_FACTOR : 1);
+    const off=(t*speed*0.12)%60;
+    ctx.fillStyle="rgba(255,255,255,.06)";
+    for(let x=-off; x<W; x+=60) ctx.fillRect(x, groundY()+10, 34, 6);
+  }
+
+  function drawPlayer(){
+    const x=player.x, y=player.y, w=player.w, h=player.h;
+
+    // shadow
+    ctx.globalAlpha=0.25;
+    ctx.fillStyle="black";
+    ctx.beginPath();
+    ctx.ellipse(x+w*0.5, groundY()+6, w*0.42, 10, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha=1;
+
+    // shield aura
+    if(state.shield){
+      ctx.globalAlpha=0.22;
+      ctx.fillStyle="rgba(120,220,255,.9)";
+      ctx.beginPath();
+      ctx.ellipse(x+w*0.5, y+h*0.5, w*0.62, h*0.62, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+
+    if(playerImg){
+      ctx.drawImage(playerImg, x, y, w, h);
+    }else{
+      ctx.fillStyle="rgba(255,255,255,.92)";
+      drawRoundedRect(x, y, w, h, 14);
+
+      ctx.fillStyle="rgba(0,0,0,.18)";
+      drawRoundedRect(x+8, y+10, w-16, 10, 8);
+
+      ctx.fillStyle="rgba(0,0,0,.55)";
+      ctx.beginPath(); ctx.arc(x+w*0.35, y+h*0.35, 4, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x+w*0.62, y+h*0.35, 4, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha=.6;
+      ctx.fillRect(x+w*0.38, y+h*0.56, w*0.24, 4);
+      ctx.globalAlpha=1;
+    }
+  }
+
+  function drawObstacle(o){
+    if(obstacleImg){ ctx.drawImage(obstacleImg, o.x, o.y, o.w, o.h); return; }
+    const grad=ctx.createLinearGradient(o.x,o.y,o.x+o.w,o.y+o.h);
+    grad.addColorStop(0,"rgba(120,200,255,.92)");
+    grad.addColorStop(1,"rgba(255,140,220,.86)");
+    ctx.fillStyle=grad;
+    drawRoundedRect(o.x,o.y,o.w,o.h,10);
+
+    ctx.globalAlpha=.28;
+    ctx.fillStyle="white";
+    drawRoundedRect(o.x+o.w*0.18, o.y+o.h*0.18, o.w*0.22, o.h*0.25, 8);
+    ctx.globalAlpha=1;
+  }
+
+  function drawCoin(c, t){
+    if(coinImg){
+      ctx.drawImage(coinImg, c.x - c.r, c.y - c.r, c.r*2, c.r*2);
+      return;
+    }
+    // coin default
+    const pulse = 0.15*Math.sin(t*8 + c.x*0.02);
+    const r = c.r*(1+pulse);
+    ctx.globalAlpha = 0.95;
+    const g = ctx.createRadialGradient(c.x-r*0.3, c.y-r*0.3, r*0.2, c.x, c.y, r);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.35, "rgba(255,230,120,1)");
+    g.addColorStop(1, "rgba(255,160,40,1)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle="rgba(0,0,0,1)";
+    ctx.beginPath();
+    ctx.arc(c.x+r*0.12, c.y+r*0.05, r*0.62, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // shine
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle="white";
+    ctx.beginPath();
+    ctx.ellipse(c.x-r*0.25, c.y-r*0.2, r*0.22, r*0.14, -0.6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawParticles(dt){
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      p.t+=dt;
+      const a=1-(p.t/p.life);
+      if(a<=0){ particles.splice(i,1); continue; }
+      p.vy += 900*dt;
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+
+      ctx.globalAlpha = Math.max(0,a)*0.7;
+      ctx.fillStyle="rgba(255,255,255,.95)";
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+  }
+
+  /* =========================
+     Loop
+     ========================= */
+  let last = performance.now();
+
+  function tick(now){
+    const dt = Math.min(0.033, (now-last)/1000);
+    last = now;
+
+    updateBounds();
+
+    if(state.running && !state.paused && !state.over){
+      state.time += dt;
+
+      // power timers
+      if(state.magnetT>0) state.magnetT = Math.max(0, state.magnetT - dt);
+      if(state.slowT>0) state.slowT = Math.max(0, state.slowT - dt);
+
+      // speed grows
+      state.speedMul = 1 + state.time * CONFIG.SPEED_GROWTH;
+      speedEl.textContent = (state.speedMul).toFixed(1);
+
+      // score
+      state.score += dt * CONFIG.SCORE_RATE * state.speedMul;
+      scoreEl.textContent = Math.floor(state.score).toString();
+
+      // physics
+      player.vy += CONFIG.GRAVITY * dt;
+      player.y += player.vy * dt;
+
+      // clamp ground
+      const gy = groundY() - player.h;
+      if(player.y >= gy){
+        player.y = gy; player.vy = 0;
+        player.jumpsLeft = CONFIG.MAX_JUMPS;
+      }
+
+      // obstacle spawn
+      state.spawnT += dt;
+      if(state.spawnT >= state.nextSpawn){
+        state.spawnT = 0;
+        state.nextSpawn = rand(CONFIG.SPAWN_MIN, CONFIG.SPAWN_MAX) / clamp(state.speedMul*0.92, 1, 2.3);
+        spawnObstacle();
+      }
+
+      // coin spawn
+      state.coinT += dt;
+      const coinBoost = state.bonusCoinRate ? 0.75 : 1.0; // أكثر
+      if(state.coinT >= state.nextCoin * coinBoost){
+        state.coinT = 0;
+        state.nextCoin = rand(CONFIG.COIN_MIN_SPAWN, CONFIG.COIN_MAX_SPAWN);
+        // ما نكثروش بزاف
+        if(coins.length < 14) spawnCoin();
+      }
+
+      // movement speed with slow-time
+      const slowFactor = (state.slowT>0) ? CONFIG.SLOW_FACTOR : 1;
+      const speed = CONFIG.BASE_SPEED * state.speedMul * slowFactor;
+
+      // move obstacles + collision
+      for(let i=obstacles.length-1;i>=0;i--){
+        const o=obstacles[i];
+        o.x -= speed*dt;
+
+        if(!o.passed && o.x + o.w < player.x){
+          o.passed=true;
+          state.score += 6;
+          burst(player.x + player.w, player.y + player.h*0.65, 5);
+        }
+
+        if(o.x + o.w < -30){ obstacles.splice(i,1); continue; }
+
+        if(rectHit(player, o)){
+          if(state.shield){
+            // shield absorbs hit
+            state.shield = false;
+            burst(player.x+player.w*0.5, player.y+player.h*0.5, 26);
+            // نزيح العائق شوية باش ما يعاودش يضرب مباشرة
+            o.x -= 40;
+            updatePowerStateText();
+          }else{
+            gameOver();
+          }
+        }
+      }
+
+      // move coins + magnet + collect
+      for(let i=coins.length-1;i>=0;i--){
+        const c=coins[i];
+        c.x -= speed*dt;
+
+        // magnet pull
+        if(state.magnetT>0){
+          const px = player.x + player.w*0.55;
+          const py = player.y + player.h*0.45;
+          const dx = px - c.x;
+          const dy = py - c.y;
+          const d2 = dx*dx + dy*dy;
+          if(d2 < CONFIG.MAGNET_RANGE*CONFIG.MAGNET_RANGE){
+            const d = Math.sqrt(d2) || 1;
+            const pull = CONFIG.MAGNET_PULL * dt;
+            c.x += (dx/d)*pull;
+            c.y += (dy/d)*pull;
+          }
+        }
+
+        // collect
+        if(playerCircleHit(player, c)){
+          coins.splice(i,1);
+          state.coins += CONFIG.COIN_VALUE;
+          localStorage.setItem('jump_coins', String(state.coins));
+          coinsEl.textContent = String(state.coins);
+          burst(c.x, c.y, 10);
+          continue;
+        }
+
+        if(c.x + c.r < -30) coins.splice(i,1);
+      }
+    }
+
+    render(dt);
+    requestAnimationFrame(tick);
+  }
+
+  function render(dt){
+    ctx.clearRect(0,0,W,H);
+
+    drawBackground(state.time);
+    drawGround(state.time);
+
+    // coins behind obstacles (nice)
+    for(const c of coins) drawCoin(c, state.time);
+
+    for(const o of obstacles) drawObstacle(o);
+    drawPlayer();
+    drawParticles(dt);
+
+    // vignette
+    ctx.globalAlpha=0.25;
+    const g=ctx.createRadialGradient(W*0.5,H*0.45, 60, W*0.5,H*0.45, Math.max(W,H)*0.65);
+    g.addColorStop(0,"rgba(0,0,0,0)");
+    g.addColorStop(1,"rgba(0,0,0,1)");
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha=1;
+
+    // show active powers text in game (small)
+    if(state.running && !state.paused && !state.over){
+      const parts=[];
+      if(state.shield) parts.push("🛡");
+      if(state.magnetT>0) parts.push(`🧲${Math.ceil(state.magnetT)}s`);
+      if(state.slowT>0) parts.push(`⏳${Math.ceil(state.slowT)}s`);
+      if(parts.length){
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = "rgba(0,0,0,.35)";
+        ctx.fillRect(10, 10, 120, 28);
+        ctx.fillStyle = "white";
+        ctx.font = "800 14px system-ui";
+        ctx.fillText(parts.join("  "), 18, 30);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  function gameOver(){
+    if(state.over) return;
+    state.over = true;
+    state.running = false;
+
+    const finalScore = Math.floor(state.score);
+    if(finalScore > state.best){
+      state.best = finalScore;
+      localStorage.setItem('jump_best', String(state.best));
+      bestEl.textContent = String(state.best);
+    }
+
+    burst(player.x + player.w*0.5, player.y + player.h*0.5, 28);
+
+    overlay.classList.add('show');
+    shopBox.style.display="none";
+    ovTitle.textContent = "💀 Game Over";
+    ovText.innerHTML = `
+      سكور ديالك: <b>${finalScore}</b><br>
+      Coins: <b>${state.coins} 🪙</b><br>
+      أحسن سكور: <b>${state.best}</b><br><br>
+      كليكي Restart باش تعاود.
+    `;
+    btnStart.textContent = "▶ Play Again";
+  }
+
+  /* =========================
+     Boot
+     ========================= */
+  async function boot(){
+    [playerImg, obstacleImg, bgImg, coinImg] = await Promise.all([
+      loadImage(CONFIG.PLAYER_IMG),
+      loadImage(CONFIG.OBSTACLE_IMG),
+      loadImage(CONFIG.BG_IMG),
+      loadImage(CONFIG.COIN_IMG),
+    ]);
+
+    reset();
+    requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive:false });
+
+  boot();
+})();
+</script>
+</body>
+</html>
